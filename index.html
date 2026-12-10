@@ -3,17 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>拼 Pinyin Input</title>
+<title>拼 Pinyin Zidian Input</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 14px; background: #f8f9fa; color: #222; }
-  .bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+  .bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+  .left-bar { display: flex; align-items: center; gap: 8px; }
   .badge { background: #1a73e8; color: #fff; padding: 2px 7px; border-radius: 4px; font-size: 13px; }
+  #status { font-size: 11px; color: #5f6368; font-weight: normal; }
   input { width: 100%; box-sizing: border-box; padding: 8px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px; }
-  #candidates { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; min-height: 32px; }
+  .cand-row { display: flex; align-items: center; justify-content: space-between; margin: 8px 0; min-height: 34px; gap: 6px; }
+  #candidates { display: flex; flex-wrap: wrap; gap: 6px; }
   .cand { padding: 4px 9px; background: #fff; border: 1px solid #d0d7de; border-radius: 5px; cursor: pointer; font-size: 16px; }
   .cand:hover { background: #e8f0fe; border-color: #1a73e8; }
-  textarea { width: 100%; box-sizing: border-box; height: 110px; padding: 8px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px; resize: vertical; }
-  .actions { display: flex; gap: 8px; margin-top: 8px; }
+  .nav-btns { display: flex; gap: 4px; }
+  .nav-btn { padding: 3px 8px; background: #fff; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  .nav-btn:disabled { opacity: 0.4; cursor: default; }
+  textarea { width: 100%; box-sizing: border-box; height: 120px; padding: 8px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px; resize: vertical; }
+  .actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
   button.btn { padding: 6px 12px; border: none; border-radius: 5px; cursor: pointer; font-size: 13px; font-weight: 500; }
   .copy { background: #1a73e8; color: #fff; }
   .clear { background: #e4e6eb; color: #333; }
@@ -21,58 +27,191 @@
 </style>
 </head>
 <body>
-  <div class="bar"><span class="badge">拼</span> Pinyin Input <span id="msg"></span></div>
-  <input id="py" type="text" placeholder="Type pinyin (e.g. nihao) & press Space or 1-6..." autofocus>
-  <div id="candidates"></div>
+  <div class="bar">
+    <div class="left-bar"><span class="badge">拼</span> Pinyin Zidian <span id="msg"></span></div>
+    <span id="status">Loading full zidian...</span>
+  </div>
+  <input id="py" type="text" placeholder="Type pinyin (e.g. nihao, zhongguo, xue)..." autofocus>
+  <div class="cand-row">
+    <div id="candidates"></div>
+    <div class="nav-btns">
+      <button class="nav-btn" id="prevBtn" onclick="changePage(-1)" disabled>◀</button>
+      <button class="nav-btn" id="nextBtn" onclick="changePage(1)" disabled>▶</button>
+    </div>
+  </div>
   <textarea id="out" placeholder="Your Chinese text appears here..."></textarea>
   <div class="actions">
     <button class="btn copy" onclick="copyText()">Copy All</button>
     <button class="btn clear" onclick="document.getElementById('out').value=''">Clear</button>
   </div>
 
+<!-- Load full 20,000+ Chinese character & word dictionary from GitHub CDN -->
+<script src="https://jsdelivr.net"></script>
+<script src="https://jsdelivr.net"></script>
+
 <script>
 const py = document.getElementById('py');
 const candBox = document.getElementById('candidates');
 const out = document.getElementById('out');
 const msg = document.getElementById('msg');
-let currentList = [];
+const statusEl = document.getElementById('status');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
 
-py.addEventListener('input', async () => {
-  const val = py.value.trim();
-  if (!val) { candBox.innerHTML = ''; currentList = []; return; }
-  try {
-    const res = await fetch(`https://google.com{encodeURIComponent(val)}&itc=zh-t-i0-pinyin&num=6`);
-    const data = await res.json();
-    currentList = (data[1] && data[1][0] && data[1][0][1]) || [];
-    render();
-  } catch (e) {
-    candBox.innerHTML = '<span style="color:#d93025;font-size:12px;">Network blocked Google Input API</span>';
+let DICT = {};
+let allMatches = [];
+let page = 0;
+const PAGE_SIZE = 7;
+
+// Build full dictionary if CDN loaded, otherwise use built-in fallback
+function initDict() {
+  if (typeof pinyin_dict_notone !== 'undefined') {
+    for (const key in pinyin_dict_notone) {
+      DICT[key] = pinyin_dict_notone[key].split('');
+    }
+    statusEl.textContent = 'Full Zidian Ready (20,000+ chars)';
+  } else {
+    DICT = {
+      ni:["你","泥","拟","逆","呢"],hao:["好","号","毫","浩","耗"],
+      wo:["我","握","卧","窝"],shi:["是","时","事","十","市","师"],
+      bu:["不","步","部","布"],de:["的","得","地","德"],le:["了","乐"],
+      ma:["吗","妈","马","麻"],zhong:["中","种","重","钟"],guo:["国","过","果","锅"],
+      xue:["学","雪","血"],sheng:["生","声","省","胜"],lao:["老","劳"],
+      peng:["朋","碰"],you:["有","又","右","友"],ren:["人","认","任","忍"]
+    };
+    statusEl.textContent = 'Basic Offline Zidian';
   }
+}
+initDict();
+
+// Sentence/syllable segmentation so you can type continuous pinyin like "nihao" or "zhongguo"
+function lookupPinyin(raw) {
+  const clean = raw.toLowerCase().replace(/[^a-z]/g, '');
+  if (!clean) return [];
+
+  // 1. Direct exact syllable match
+  if (DICT[clean]) return DICT[clean];
+
+  // 2. Try splitting continuous pinyin into syllables (e.g. "nihao" -> "ni" + "hao")
+  const parts = splitSyllables(clean);
+  if (parts.length > 1) {
+    let combined = [''];
+    for (let i = 0; i < Math.min(parts.length, 4); i++) {
+      const chars = DICT[parts[i]] || [];
+      if (!chars.length) break;
+      const top = chars.slice(0, 3);
+      const next = [];
+      for (const prefix of combined) {
+        for (const ch of top) {
+          next.push(prefix + ch);
+        }
+      }
+      combined = next.slice(0, 14);
+    }
+    if (combined.length && combined[0] !== '') {
+      // Also append single-syllable prefix matches below multi-syllable results
+      const prefixMatches = getPrefixMatches(clean);
+      return [...new Set([...combined, ...prefixMatches])];
+    }
+  }
+
+  // 3. Prefix match fallback (e.g. typing "zhon" shows "中", "种", etc.)
+  return getPrefixMatches(clean);
+}
+
+function splitSyllables(str) {
+  const res = [];
+  let i = 0;
+  while (i < str.length) {
+    let found = false;
+    for (let len = Math.min(6, str.length - i); len >= 1; len--) {
+      const sub = str.slice(i, i + len);
+      if (DICT[sub]) {
+        res.push(sub);
+        i += len;
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      res.push(str.slice(i));
+      break;
+    }
+  }
+  return res;
+}
+
+function getPrefixMatches(clean) {
+  const keys = Object.keys(DICT).filter(k => k.startsWith(clean)).slice(0, 8);
+  let results = [];
+  keys.forEach(k => { results = results.concat(DICT[k].slice(0, 5)); });
+  return [...new Set(results)];
+}
+
+py.addEventListener('input', () => {
+  const val = py.value.trim();
+  page = 0;
+  if (!val) {
+    allMatches = [];
+    render();
+    return;
+  }
+  allMatches = lookupPinyin(val);
+  render();
 });
 
 py.addEventListener('keydown', (e) => {
-  if (!currentList.length) return;
-  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); pick(0); }
-  if (e.key >= '1' && e.key <= '6') { e.preventDefault(); pick(parseInt(e.key) - 1); }
+  if (!allMatches.length) return;
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    pick(page * PAGE_SIZE);
+  } else if (e.key >= '1' && e.key <= '7') {
+    const idx = page * PAGE_SIZE + (parseInt(e.key) - 1);
+    if (allMatches[idx]) {
+      e.preventDefault();
+      pick(idx);
+    }
+  } else if (e.key === '=' || e.key === 'ArrowRight') {
+    if ((page + 1) * PAGE_SIZE < allMatches.length) {
+      e.preventDefault();
+      changePage(1);
+    }
+  } else if (e.key === '-' || e.key === 'ArrowLeft') {
+    if (page > 0) {
+      e.preventDefault();
+      changePage(-1);
+    }
+  }
 });
+
+function changePage(delta) {
+  page += delta;
+  render();
+  py.focus();
+}
 
 function render() {
   candBox.innerHTML = '';
-  currentList.forEach((word, idx) => {
+  const start = page * PAGE_SIZE;
+  const slice = allMatches.slice(start, start + PAGE_SIZE);
+  slice.forEach((word, idx) => {
     const btn = document.createElement('button');
     btn.className = 'cand';
     btn.textContent = `${idx + 1}. ${word}`;
-    btn.onclick = () => pick(idx);
+    btn.onclick = () => pick(start + idx);
     candBox.appendChild(btn);
   });
+  prevBtn.disabled = page === 0;
+  nextBtn.disabled = start + PAGE_SIZE >= allMatches.length;
 }
 
 function pick(idx) {
-  if (!currentList[idx]) return;
-  out.value += currentList[idx];
+  if (!allMatches[idx]) return;
+  out.value += allMatches[idx];
   py.value = '';
-  candBox.innerHTML = '';
-  currentList = [];
+  allMatches = [];
+  page = 0;
+  render();
   py.focus();
 }
 
