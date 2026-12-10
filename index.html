@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>拼 Pinyin Input</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 14px; background: #f8f9fa; color: #222; }
+  .bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+  .badge { background: #1a73e8; color: #fff; padding: 2px 7px; border-radius: 4px; font-size: 13px; }
+  input { width: 100%; box-sizing: border-box; padding: 8px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px; }
+  #candidates { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; min-height: 32px; }
+  .cand { padding: 4px 9px; background: #fff; border: 1px solid #d0d7de; border-radius: 5px; cursor: pointer; font-size: 16px; }
+  .cand:hover { background: #e8f0fe; border-color: #1a73e8; }
+  textarea { width: 100%; box-sizing: border-box; height: 110px; padding: 8px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px; resize: vertical; }
+  .actions { display: flex; gap: 8px; margin-top: 8px; }
+  button.btn { padding: 6px 12px; border: none; border-radius: 5px; cursor: pointer; font-size: 13px; font-weight: 500; }
+  .copy { background: #1a73e8; color: #fff; }
+  .clear { background: #e4e6eb; color: #333; }
+  #msg { font-size: 12px; color: #188038; margin-left: 6px; }
+</style>
+</head>
+<body>
+  <div class="bar"><span class="badge">拼</span> Pinyin Input <span id="msg"></span></div>
+  <input id="py" type="text" placeholder="Type pinyin (e.g. nihao) & press Space or 1-6..." autofocus>
+  <div id="candidates"></div>
+  <textarea id="out" placeholder="Your Chinese text appears here..."></textarea>
+  <div class="actions">
+    <button class="btn copy" onclick="copyText()">Copy All</button>
+    <button class="btn clear" onclick="document.getElementById('out').value=''">Clear</button>
+  </div>
+
+<script>
+const py = document.getElementById('py');
+const candBox = document.getElementById('candidates');
+const out = document.getElementById('out');
+const msg = document.getElementById('msg');
+let currentList = [];
+
+py.addEventListener('input', async () => {
+  const val = py.value.trim();
+  if (!val) { candBox.innerHTML = ''; currentList = []; return; }
+  try {
+    const res = await fetch(`https://google.com{encodeURIComponent(val)}&itc=zh-t-i0-pinyin&num=6`);
+    const data = await res.json();
+    currentList = (data[1] && data[1][0] && data[1][0][1]) || [];
+    render();
+  } catch (e) {
+    candBox.innerHTML = '<span style="color:#d93025;font-size:12px;">Network blocked Google Input API</span>';
+  }
+});
+
+py.addEventListener('keydown', (e) => {
+  if (!currentList.length) return;
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); pick(0); }
+  if (e.key >= '1' && e.key <= '6') { e.preventDefault(); pick(parseInt(e.key) - 1); }
+});
+
+function render() {
+  candBox.innerHTML = '';
+  currentList.forEach((word, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'cand';
+    btn.textContent = `${idx + 1}. ${word}`;
+    btn.onclick = () => pick(idx);
+    candBox.appendChild(btn);
+  });
+}
+
+function pick(idx) {
+  if (!currentList[idx]) return;
+  out.value += currentList[idx];
+  py.value = '';
+  candBox.innerHTML = '';
+  currentList = [];
+  py.focus();
+}
+
+function copyText() {
+  navigator.clipboard.writeText(out.value);
+  msg.textContent = 'Copied!';
+  setTimeout(() => msg.textContent = '', 1500);
+}
+</script>
+</body>
+</html>
