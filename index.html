@@ -3,142 +3,200 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>拼 Pinyin Zidian</title>
+<title>Outils de saisie Pinyin</title>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 14px; background: #f8f9fa; color: #222; }
-  .bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
-  .left-bar { display: flex; align-items: center; gap: 8px; }
-  .badge { background: #1a73e8; color: #fff; padding: 2px 7px; border-radius: 4px; font-size: 13px; }
-  #status { font-size: 11px; color: #188038; font-weight: 500; }
-  input { width: 100%; box-sizing: border-box; padding: 8px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px; }
-  .cand-row { display: flex; align-items: center; justify-content: space-between; margin: 8px 0; min-height: 36px; gap: 6px; }
-  #candidates { display: flex; flex-wrap: wrap; gap: 6px; }
-  .cand { padding: 4px 10px; background: #fff; border: 1px solid #d0d7de; border-radius: 5px; cursor: pointer; font-size: 17px; }
-  .cand:hover { background: #e8f0fe; border-color: #1a73e8; }
-  .nav-btns { display: flex; gap: 4px; }
-  .nav-btn { padding: 4px 9px; background: #fff; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; font-size: 12px; }
-  .nav-btn:disabled { opacity: 0.4; cursor: default; }
-  textarea { width: 100%; box-sizing: border-box; height: 120px; padding: 8px; font-size: 17px; border: 1px solid #ccc; border-radius: 6px; resize: vertical; }
-  .actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-  button.btn { padding: 6px 12px; border: none; border-radius: 5px; cursor: pointer; font-size: 13px; font-weight: 500; }
-  .copy { background: #1a73e8; color: #fff; }
-  .clear { background: #e4e6eb; color: #333; }
-  #msg { font-size: 12px; color: #188038; margin-left: 6px; }
+  body { font-family: Arial, sans-serif; margin: 0; background: #fff; color: #222; }
+  .top-header { background: #2b4c7e; height: 28px; width: 100%; }
+  .container { max-width: 820px; margin: 24px auto; padding: 0 16px; }
+  .toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #f5f5f5; border: 1px solid #dcdcdc; border-bottom: none;
+    padding: 6px 10px; border-radius: 2px 2px 0 0;
+  }
+  .left-tools { display: flex; align-items: center; gap: 10px; }
+  .lang-pill {
+    background: #fff; border: 1px solid #ccc; padding: 4px 10px;
+    font-size: 13px; border-radius: 2px; color: #333;
+  }
+  .toggle-btn {
+    background: #e8e8e8; border: 1px solid #bbb; padding: 3px 9px;
+    font-size: 14px; font-weight: bold; cursor: pointer; border-radius: 2px;
+  }
+  .toggle-btn.active { background: #d2e3fc; border-color: #1a73e8; color: #1a73e8; }
+  .copy-btn {
+    background: #fff; border: 1px solid #ccc; padding: 4px 10px;
+    font-size: 12px; cursor: pointer; border-radius: 2px;
+  }
+  .copy-btn:hover { background: #eee; }
+  .editor-wrap { position: relative; }
+  textarea {
+    width: 100%; height: 280px; box-sizing: border-box;
+    border: 1px solid #dcdcdc; padding: 12px; font-size: 18px;
+    line-height: 1.5; outline: none; resize: vertical; font-family: inherit;
+  }
+  textarea:focus { border-color: #4d90fe; }
+
+  /* Floating Google Input Tools Style Popup */
+  #ime-popup {
+    display: none; position: absolute; top: 48px; left: 16px;
+    background: #fff; border: 1px solid #ccc;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2); z-index: 1000;
+    min-width: 240px; font-size: 15px; border-radius: 2px;
+  }
+  .ime-py-row {
+    padding: 4px 10px; border-bottom: 1px solid #eee;
+    color: #1a73e8; font-weight: bold; font-size: 14px;
+    display: flex; justify-content: space-between;
+  }
+  .ime-cand-row {
+    display: flex; align-items: center; padding: 4px 6px; gap: 4px;
+  }
+  .ime-item {
+    padding: 3px 7px; cursor: pointer; border-radius: 2px; white-space: nowrap;
+  }
+  .ime-item:hover, .ime-item.selected { background: #e8f0fe; color: #1a73e8; }
+  .ime-num { color: #777; font-size: 12px; margin-right: 3px; }
+  .ime-arrows { margin-left: auto; display: flex; gap: 2px; }
+  .ime-arrow {
+    border: none; background: transparent; cursor: pointer;
+    color: #555; font-size: 12px; padding: 2px 5px;
+  }
+  .ime-arrow:disabled { opacity: 0.3; cursor: default; }
+  #copied-msg { font-size: 12px; color: #188038; margin-left: 8px; }
 </style>
 </head>
 <body>
-  <div class="bar">
-    <div class="left-bar"><span class="badge">拼</span> Pinyin Zidian <span id="msg"></span></div>
-    <span id="status">Offline Zidian Ready</span>
-  </div>
-  <input id="py" type="text" placeholder="Type pinyin (e.g. nihao, zhongguo, xue)..." autofocus>
-  <div class="cand-row">
-    <div id="candidates"></div>
-    <div class="nav-btns">
-      <button class="nav-btn" id="prevBtn" onclick="changePage(-1)" disabled>◀</button>
-      <button class="nav-btn" id="nextBtn" onclick="changePage(1)" disabled>▶</button>
+  <div class="top-header"></div>
+  <div class="container">
+    <div class="toolbar">
+      <div class="left-tools">
+        <span class="lang-pill">Chinese (Simplified, China) ▼</span>
+        <button id="modeBtn" class="toggle-btn active" title="Toggle Pinyin / English (Shift)">拼</button>
+        <span id="copied-msg"></span>
+      </div>
+      <button class="copy-btn" onclick="copyAll()">📋 Copier tout</button>
     </div>
-  </div>
-  <textarea id="out" placeholder="Your Chinese text appears here..."></textarea>
-  <div class="actions">
-    <button class="btn copy" onclick="copyText()">Copy All</button>
-    <button class="btn clear" onclick="document.getElementById('out').value=''">Clear</button>
+
+    <div class="editor-wrap">
+      <textarea id="editor" placeholder="Tapez du pinyin ici (ex: nihao, zhongguo)..." autofocus></textarea>
+
+      <!-- Floating Candidate Bar -->
+      <div id="ime-popup">
+        <div class="ime-py-row">
+          <span id="py-display"></span>
+          <span style="font-size:11px;color:#888;font-weight:normal;">Space / 1-5</span>
+        </div>
+        <div class="ime-cand-row">
+          <div id="cand-list" style="display:flex;gap:4px;"></div>
+          <div class="ime-arrows">
+            <button class="ime-arrow" id="prevPg" onclick="turnPage(-1)">▲</button>
+            <button class="ime-arrow" id="nextPg" onclick="turnPage(1)">▼</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
 <script>
 const RAW = {
-  a:"啊阿呵吖腌锕",ai:"爱矮哀挨艾碍癌哎唉埃皑呆嗌嫒瑷暧捱砹嗳锿霭",an:"安按暗岸案俺氨丹厂广庵揞犴铵桉谙鹌埯黯",ang:"昂肮盎",ao:"奥傲熬凹袄澳懊敖嚣拗翱オク螯骜獒聱坳遨",
-  ba:"把八吧爸拔罢霸坝芭疤扒叭靶捌笆跋茇菝岜灞钯粑鲅魃",bai:"白百摆败拜柏伯稗佰掰呗排捭",ban:"半办班般板版扮伴搬斑颁扳拌瓣绊阪坂钣瘢癍舨",bang:"帮棒旁绑榜膀磅邦谤傍蚌镑梆浜蒡",bao:"包报保抱宝暴薄爆胞饱剥堡豹鲍瀑褒雹刨苞葆曝簿孢煲褓龅鸨趵",
-  bei:"被北备背杯倍贝辈悲碑卑臂狈惫悖焙蓓陂埤萆呗ㅃㅂ鐾",ben:"本奔苯笨夯畚坌贲锛",beng:"蹦绷崩泵迸甭嘣甏泵",bi:"比笔必币闭秘避鼻壁臂毕彼逼碧卑蔽毙庇弊陛泌鄙璧婢匕裨弼批砒屁秘闭",
-  bian:"边变便遍编辩辨鞭贬扁卞汴苄便采缏笾蝙褊鳊",biao:"表标表现彪膘杓婊飑飙镖镳瘭裱鳔",bie:"别憋鳖瘪蹩",bin:"宾滨彬斌濒殡缤鬓槟份豳镔膑",bing:"并病冰兵饼丙柄秉炳禀屏摒槟",
-  bo:"波博播伯脖搏驳泊勃薄玻菠钵剥柏卜舶铂毫帛舶渤亳啵饽檗掰",bu:"不步部布补捕卜簿哺堡怖埠瓿逋晡钸醭",
-  ca:"擦拆嚓礤",cai:"才菜采猜财材裁彩踩蔡睬",can:"参餐残惨灿蚕惭璨孱骖惨",cang:"藏仓苍舱沧",cao:"草操曹槽糙嘈漕螬艚",ce:"测策侧册厕恻",cen:"参岑涔",ceng:"层曾蹭噌",
-  cha:"茶查差插察叉刹茬楂岔诧碴喳嚓姹杈汊衩搽",chai:"拆柴差豺钗瘥虿",chan:"产单铲阐搀馋缠蝉颤忏潺蟾婵觇禅谄谗廛孱",chang:"长常场唱厂肠尝昌倡敞畅倡偿倘猖昶徜嫦",chao:"朝超吵炒抄潮巢召嘲绰剿晁焯耖",
-  che:"车彻撤扯掣澈坼砗",chen:"陈沉晨尘臣称趁衬辰忱郴谌抻嗔宸",cheng:"成城程称乘承诚呈惩撑澄橙秤骋逞瞠丞铛",chi:"吃持池迟尺赤齿翅斥耻痴匙弛驰侈炽敕叱哧嗤啻",chong:"重冲充虫崇宠涌憧舂艟",chou:"抽丑臭愁仇筹酬绸踌稠瞅惆畴俦",chu:"出初处除楚础触储厨躇雏矗搐橱亍刍怵憷",chuai:"揣踹啜搋膪",chuan:"传穿船串川喘舛椽遄钏",chuang:"创窗床闯疮幢怆",chui:"吹垂锤椎炊捶陲棰",chun:"春纯唇蠢醇淳椿鹑蝽",chuo:"戳绰啜辍踔",
-  ci:"次此词辞刺磁慈瓷赐雌伺兹差疵茨",cong:"从聪匆葱丛囱淙琮枞",cou:"凑楱辏腠",cu:"粗促醋簇卒蹴猝蹙",cuo:"错措挫搓撮磋嵯厝锉",cuan:"窜攒篡蹿撺",cui:"催脆翠崔萃粹摧瘁璀榱",cun:"村存寸忖皴",
-  da:"大打达答搭瘩耷哒嗒怛妲沓褡鞑",dai:"代带待袋戴呆歹贷逮怠殆傣黛迨呔岱",dan:"但单担蛋淡弹旦胆诞丹氮耽郸惮澹掸殚",dang:"当党挡档荡铛宕凼菪",dao:"到道倒导刀岛盗稻悼捣蹈祷叨涛",de:"的得地德底",dei:"得",deng:"等灯登邓凳瞪蹬澄噔嶝",
-  di:"地第低弟底帝抵递敌堤滴笛涤缔蒂缔翟氐",dia:"嗲",dian:"点电店典垫颠奠殿淀惦佃碘靛玷",diao:"掉调钓雕吊貂凋叼碉",die:"跌爹叠蝶谍碟迭喋",ding:"定订顶盯丁鼎叮锭钉酊",diu:"丢铥",
-  dong:"东动懂冬洞冻董栋侗恫垌",dou:"都斗豆抖逗陡兜窦痘",du:"读度独毒肚堵赌渡督杜妒镀犊牍",duan:"段短断端锻缎煅",dui:"对队堆兑敦碓憝",dun:"顿盾蹲吨敦钝遁炖囤",duo:"多朵躲夺堕舵惰跺哆度",
-  e:"饿恶额鹅哦俄厄扼遏娥鳄峨讹鄂噩",ei:"诶",en:"恩摁蒽",er:"二而儿耳尔饵贰迩珥",
-  fa:"发法罚乏伐阀筏砝珐",fan:"饭反翻烦犯范泛繁番凡帆藩樊矾",fang:"放方房防访仿纺芳妨坊肪舫",fei:"飞非费肥肺废沸匪啡诽菲妃扉",fen:"分份粉奋愤纷氛芬坟焚粪酚",feng:"风封丰疯峰逢缝凤奉锋讽枫蜂",
-  fo:"佛",fou:"否缶",fu:"服福父付副复府负富妇附夫扶符浮腐抚辅赴腹覆肤俘伏",
-  ga:"嘎噶尬旮伽",gai:"该改盖概钙溉丐",gan:"干感敢赶肝甘杆竿赣柑尴",gang:"刚钢港岗纲缸杠冈肛",gao:"高告搞稿膏糕皋羔镐",ge:"个歌哥格各割革阁隔葛鸽胳搁",gei:"给",gen:"跟根亘哏",geng:"更耕颈梗耿庚羹",
-  gong:"工公公共功宫供红攻巩固恭贡躬龚",gou:"够狗购构沟勾钩苟垢篝",gu:"古故顾股骨鼓固姑谷孤雇估菇辜蛊",gua:"挂瓜刮寡卦褂呱",guai:"怪乖拐",guan:"关管观馆惯官冠灌贯罐棺鳏",guang:"光广逛胱犷",gui:"贵鬼规归轨桂柜跪瑰龟闺诡",guo:"国过果锅郭裹虢",
-  ha:"哈蛤虾",hai:"还海害孩亥骇咳骸",han:"汉喊汗寒含旱罕焊韩涵翰撼酣",hang:"行航杭巷吭夯",hao:"好号毫浩耗豪郝壕嚎",he:"和喝河合何核盒贺鹤荷赫褐吓",hei:"黑嘿",hen:"很恨狠痕",heng:"横衡恒哼亨",
-  hong:"红洪宏哄虹鸿轰烘弘",hou:"后候厚猴喉吼侯逅",hu:"湖护虎互户呼忽乎胡壶狐糊弧琥",hua:"话花画化华划滑哗桦",huai:"坏怀淮槐踝",huan:"欢换还环缓患唤焕幻痪桓",huang:"黄皇慌荒晃谎煌簧潢蝗",hui:"会回灰挥汇惠辉毁悔绘恢诲秽贿",hun:"婚混魂浑昏荤",huo:"活火或货获伙祸惑霍豁",
-  ji:"几机记级鸡极集急基计济技季既继寄纪积际绩击激及吉籍",jia:"家加假架价甲佳夹驾嫁嘉挟颊",jian:"见间件简建坚检减尖渐监肩兼健践舰剑键荐",jiang:"讲江将奖降疆姜酱僵匠浆",jiao:"叫教交脚觉校较角焦骄胶郊浇娇狡搅铰",jie:"姐接结借解街节界介阶皆劫洁杰捷竭戒届",
-  jin:"进今近金紧尽仅禁津筋斤巾谨晋浸",jing:"京经精静镜警境竟敬净竞劲景井晶颈",jiong:"窘炯迥",jiu:"九就久酒旧救究纠舅疚揪鸠",ju:"句局举具巨居剧据距聚拒俱惧菊驹",juan:"卷捐圈倦眷娟鹃镌",jue:"觉决绝角掘嚼厥诀爵",jun:"军均君俊菌峻竣骏郡",
-  ka:"卡咖喀咔",kai:"开凯慨楷揩",kan:"看砍刊勘堪坎槛",kang:"康抗扛慷炕糠",kao:"考靠烤拷铐",ke:"可课客刻渴科颗克壳咳苛",ken:"肯恳啃垦",keng:"坑铿",kong:"空恐控孔",kou:"口扣寇叩",
-  ku:"哭苦库裤酷枯窟骷",kuai:"快块筷会会计",kuan:"宽款髋",kuang:"况狂矿框旷筐眶",kui:"亏愧溃魁馈葵奎",kun:"困昆捆坤鲲",kuo:"扩阔括廓",
-  la:"拉啦辣蜡腊垃喇",lai:"来赖莱睐",lan:"蓝懒兰栏烂篮览揽缆滥",lang:"浪狼朗郎廊琅",lao:"老劳牢捞姥涝酪",le:"了乐勒肋",lei:"类累泪雷垒蕾儡肋",leng:"冷愣棱",li:"里理力离礼李立历利例丽励粒梨厘",lia:"俩",
-  lian:"脸练连联恋怜莲廉帘炼链",liang:"两亮辆凉量粮良梁谅",liao:"聊料了疗辽僚寥燎",lie:"列烈猎裂劣冽",lin:"林临邻淋磷鳞凛",ling:"零领另灵令龄铃凌陵玲",liu:"六流留刘柳溜硫榴",long:"龙笼隆聋陇垄",lou:"楼漏露搂篓陋",
-  lu:"路录陆露绿卢炉芦颅鲁卤鹿禄",luan:"乱卵鸾孪挛",lue:"略掠",lun:"论轮伦仑沦纶",luo:"落罗络洛骆萝锣螺",lv:"绿旅律虑率氯滤驴",
-  ma:"吗妈马麻骂码玛蚂",mai:"买卖迈麦埋脉",man:"慢满曼漫蛮瞒馒",mang:"忙盲茫芒氓蟒",mao:"猫毛帽冒贸矛茅茂貌",me:"么",mei:"没每美妹媒梅煤眉酶霉",men:"们门闷扪",meng:"梦猛蒙盟萌孟锰",
-  mi:"米密迷秘蜜觅弥谜靡",mian:"面棉免眠勉绵冕缅",miao:"秒苗妙描庙渺藐",mie:"灭蔑篾",min:"民敏悯闽皿",ming:"明名命鸣铭冥",miu:"谬",mo:"摸模末魔磨莫默膜墨没",mou:"某谋眸",mu:"母目木幕牧墓慕募穆",
-  na:"那拿哪呐纳钠娜",nai:"奶耐奈乃氖",nan:"男南难喃楠",nang:"囊囔",nao:"脑闹恼挠瑙",ne:"呢哪",nei:"内那馁",nen:"嫩",neng:"能",ni:"你泥拟逆呢尼妮腻匿",nian:"年念粘碾捻撵",niang:"娘酿",niao:"鸟尿袅",
-  nie:"捏镍聂孽啮",nin:"您",ning:"宁凝拧泞柠",niu:"牛扭纽拗",nong:"农弄浓脓",nu:"怒努奴弩",nuan:"暖",nue:"虐疟",nuo:"诺挪懦糯",nv:"女钕",
-  o:"哦噢喔",ou:"欧偶呕鸥藕殴",
-  pa:"怕爬趴帕琶葩",pai:"拍排派牌徘湃",pan:"盘判盼攀叛畔潘",pang:"旁胖庞膀滂",pao:"跑泡炮抛袍咆",pei:"陪配赔佩培裴沛",pen:"盆喷",peng:"朋碰捧棚膨蓬鹏烹",pi:"皮批匹脾疲辟屁譬坯劈",
-  pian:"片篇骗偏便翩",piao:"票漂飘瓢嫖",pie:"瞥撇",pin:"品拼贫频聘嫔",ping:"平瓶评凭屏苹坪萍",po:"破坡迫颇婆泼魄",pou:"剖",pu:"普铺葡朴谱扑仆瀑",
-  qi:"七起气期奇其齐企启弃妻欺漆旗棋骑",qia:"恰卡掐洽",qian:"前钱千签浅欠迁牵谦铅潜歉",qiang:"强墙抢枪腔锵",qiao:"桥巧敲悄翘俏侨鞘",qie:"切且窃怯茄砌",qin:"亲琴勤侵钦禽寝",qing:"请情清轻晴青庆倾氢",qiong:"穷琼穹",
-  qiu:"球秋求丘囚酋",qu:"去区取趣曲趋驱屈躯渠",quan:"全权圈劝泉拳犬券",que:"却确缺雀鹊",qun:"群裙",
-  ran:"然燃染冉髯",rang:"让嚷壤攘",rao:"绕扰饶",re:"热惹",ren:"人认任忍仁刃韧",reng:"仍扔",ri:"日",rong:"容荣融绒溶蓉熔",rou:"肉柔揉糅",ru:"如入乳辱儒茹蠕",ruan:"软阮",rui:"瑞锐蕊",run:"润闰",ruo:"弱若",
-  sa:"撒洒萨",sai:"赛塞腮",san:"三散伞叁",sang:"桑丧嗓",sao:"扫嫂骚臊",se:"色涩瑟塞",sen:"森",seng:"僧",sha:"杀沙傻纱刹啥砂",shan:"山衫善闪扇删杉珊",shang:"上商伤赏尚尝裳",shao:"少烧绍哨稍梢勺",
-  she:"社设舌射舍涉蛇摄奢",shen:"什身深神审申伸慎渗肾",sheng:"生声省胜升盛剩圣绳",shou:"手收受首瘦售授寿兽",shu:"书树数熟输属术述束舒疏叔署鼠",shua:"刷耍",shuai:"帅摔甩衰",shuan:"栓拴",shuang:"双爽霜",shui:"水谁睡税",shun:"顺瞬吮",shuo:"说硕朔烁",
-  si:"四思死司丝私似寺撕饲肆",song:"送松宋诵颂耸",sou:"搜艘嗽馊",su:"诉速素苏俗肃宿塑",suan:"算酸蒜",sui:"岁随碎虽遂髓",sun:"孙损笋",suo:"所锁缩索琐",
-  ta:"他她它踏塔塌拓",tai:"太台态抬泰胎苔",tan:"谈弹探叹贪摊滩碳坛坦",tang:"糖汤躺堂唐塘烫",tao:"套逃讨桃陶涛掏",te:"特",teng:"疼腾藤誉",ti:"体提题替踢梯题啼剃",tian:"天甜田填添",tiao:"条跳挑调迢",tie:"铁贴帖",
-  ting:"听停厅挺庭廷艇",tong:"同通痛统童铜筒桐",tou:"头偷投透",tu:"图土兔突涂途徒屠",tuan:"团湍",tui:"推腿退颓",tun:"吞屯囤臀",tuo:"脱拖托妥拓驼椭",
-  wa:"哇挖瓦娃袜蛙",wai:"外歪",wan:"完晚万玩碗湾弯顽挽",wang:"忘望王往网亡旺汪",wei:"为位未味围委卫维伟伪危微违唯",wen:"问文闻温稳吻纹蚊",weng:"翁嗡",wu:"五无物午舞武务误恶屋污吴吾雾",
-  xi:"西洗喜习息系细希戏吸稀悉惜夕席",xia:"下夏吓瞎狭霞辖峡",xian:"先现线显限县献险鲜闲贤咸",xiang:"想向像响香乡相象项详祥",xiao:"小笑校消效削晓肖销嚣",xie:"写谢些鞋斜协携械泄卸屑",xin:"新心信辛欣薪馨",xing:"行星姓性兴形型醒刑幸",
-  xiong:"兄胸雄熊凶汹",xiu:"休修秀袖绣臭锈",xu:"需许续序虚须徐蓄叙绪",xuan:"选宣旋悬玄轩喧",xue:"学雪血削穴靴",xun:"寻训讯迅巡循旬询",
-  ya:"呀压牙鸭亚芽涯雅哑",yan:"眼言演严验研沿颜盐烟厌宴延掩",yang:"样羊阳养洋扬央氧痒",yao:"要药咬摇遥邀腰耀姚",ye:"也夜业叶爷野液页",yi:"一以已意医义议益易艺译异移疑遗衣依",yin:"因音银引印阴饮隐姻",ying:"应英影硬迎营赢映蝇",
-  yong:"用永勇拥涌庸咏泳",you:"有又右友由游油优犹邮诱幼",yu:"语雨鱼与遇育预欲域予余愈愚愉玉",yuan:"远元院原愿员园源缘援怨",yue:"月越约阅乐跃岳粤",yun:"云运允晕孕韵蕴",
-  za:"杂砸咋匝",zai:"在再载灾栽宰",zan:"咱赞暂攒",zang:"脏葬藏赃",zao:"早造糟遭枣灶燥噪",ze:"责则择泽",zei:"贼",zen:"怎谮",zeng:"增赠憎曾",zha:"炸扎渣闸眨榨诈",zhai:"窄摘债斋宅",zhan:"站战占展沾粘斩盏崭",
-  zhang:"张长章账涨掌丈障仗",zhao:"找照着招赵召罩兆沼",zhe:"这着者折遮哲蔗",zhen:"真阵针震镇珍振诊枕",zheng:"正整证政争征挣症蒸",zhi:"只知直指纸制治志至质职植执止值支",zhong:"中种重钟终忠肿仲",zhou:"周州洲粥轴舟昼皱",
-  zhu:"住主猪助注著筑驻逐祝珠煮",zhua:"抓爪",zhuan:"转专赚砖撰",zhuang:"装状撞庄壮妆桩",zhui:"追坠缀锥",zhun:"准谆",zhuo:"桌捉拙卓酌浊",zi:"字自子紫资姿滋仔",zong:"总宗纵踪棕综合",zou:"走奏揍邹",zu:"租足组祖族阻卒",zuan:"钻纂",zui:"最嘴罪醉",zun:"尊遵",zuo:"做坐座作左昨佐"
+  a:"啊阿呵吖",ai:"爱矮哀挨艾碍癌哎唉埃",an:"安按暗岸案俺氨丹",ang:"昂肮盎",ao:"奥傲熬凹袄澳懊",
+  ba:"把八吧爸拔罢霸坝芭疤扒",bai:"白百摆败拜柏伯",ban:"半办班般板版扮伴搬斑颁",bang:"帮棒旁绑榜膀磅邦",bao:"包报保抱宝暴薄爆胞饱剥堡",
+  bei:"被北备背杯倍贝辈悲碑卑",ben:"本奔苯笨",beng:"蹦绷崩泵迸",bi:"比笔必币闭秘避鼻壁臂毕彼逼",
+  bian:"边变便遍编辩辨鞭贬扁",biao:"表标表现彪",bie:"别憋鳖",bin:"宾滨彬斌濒殡",bing:"并病冰兵饼丙柄",
+  bo:"波博播伯脖搏驳泊勃薄玻",bu:"不步部布补捕卜簿哺堡",
+  ca:"擦拆",cai:"才菜采猜财材裁彩踩蔡",can:"参餐残惨灿蚕惭",cang:"藏仓苍舱沧",cao:"草操曹槽糙",ce:"测策侧册厕",ceng:"层曾蹭",
+  cha:"茶查差插察叉刹茬",chai:"拆柴差",chan:"产单铲阐搀馋缠蝉颤",chang:"长常场唱厂肠尝昌倡敞畅",chao:"朝超吵炒抄潮巢",
+  che:"车彻撤扯",chen:"陈沉晨尘臣称趁衬",cheng:"成城程称乘承诚呈惩撑橙",chi:"吃持池迟尺赤齿翅斥耻",chong:"重冲充虫崇宠",
+  chou:"抽丑臭愁仇筹酬稠",chu:"出初处除楚础触储厨",chuan:"传穿船串川喘",chuang:"创窗床闯疮",chui:"吹垂锤",chun:"春纯唇蠢醇",chuo:"戳绰",
+  ci:"次此词辞刺磁慈瓷赐",cong:"从聪匆葱丛",cou:"凑",cu:"粗促醋簇",cuo:"错措挫搓",cuan:"窜攒篡",cui:"催脆翠崔萃",cun:"村存寸",
+  da:"大打达答搭",dai:"代带待袋戴呆歹贷",dan:"但单担蛋淡弹旦胆诞丹",dang:"当党挡档荡",dao:"到道倒导刀岛盗稻悼",de:"的得地德底",deng:"等灯登邓凳瞪",
+  di:"地第低弟底帝抵递敌堤滴",dian:"点电店典垫颠奠殿淀",diao:"掉调钓雕吊",die:"跌爹叠蝶谍",ding:"定订顶盯丁鼎",diu:"丢",
+  dong:"东动懂冬洞冻董栋",dou:"都斗豆抖逗陡",du:"读度独毒肚堵赌渡督杜",duan:"段短断端锻",dui:"对队堆兑",dun:"顿盾蹲吨敦",duo:"多朵躲夺堕舵",
+  e:"饿恶额鹅哦俄厄扼",en:"恩",er:"二而儿耳尔",
+  fa:"发法罚乏伐阀",fan:"饭反翻烦犯范泛繁番凡",fang:"放方房防访仿纺芳",fei:"飞非费肥肺废沸匪",fen:"分份粉奋愤纷氛",feng:"风封丰疯峰逢缝凤奉",
+  fo:"佛",fou:"否",fu:"服福父付副复府负富妇附夫扶符浮腐",
+  ga:"嘎",gai:"该改盖概",gan:"干感敢赶肝甘杆",gang:"刚钢港岗纲缸",gao:"高告搞稿膏糕",ge:"个歌哥格各割革阁隔",gei:"给",gen:"跟根",geng:"更耕颈梗",
+  gong:"工公公共功宫供红攻巩固恭",gou:"够狗购构沟勾钩",gu:"古故顾股骨鼓固姑谷孤",gua:"挂瓜刮寡",guai:"怪乖拐",guan:"关管观馆惯官冠灌",guang:"光广逛",gui:"贵鬼规归轨桂柜跪瑰",guo:"国过果锅郭裹",
+  ha:"哈",hai:"还海害孩",han:"汉喊汗寒含旱罕焊韩",hang:"行航杭巷",hao:"好号毫浩耗豪",he:"和喝河合何核盒贺鹤",hei:"黑嘿",hen:"很恨狠痕",heng:"横衡恒",
+  hong:"红洪宏哄虹鸿",hou:"后候厚猴喉",hu:"湖护虎互户呼忽乎胡壶狐",hua:"话花画化华划滑",huai:"坏怀淮",huan:"欢换还环缓患唤",huang:"黄皇慌荒晃谎",hui:"会回灰挥汇惠辉毁悔绘",hun:"婚混魂浑昏",huo:"活火或货获伙祸",
+  ji:"几机记级鸡极集急基计济技季既继寄纪",jia:"家加假架价甲佳夹驾嫁",jian:"见间件简建坚检减尖渐监肩兼健",jiang:"讲江将奖降疆姜酱",jiao:"叫教交脚觉校较角焦骄胶",jie:"姐接结借解街节界介阶皆劫洁",
+  jin:"进今近金紧尽仅禁津筋",jing:"京经精静镜警境竟敬净竞劲景",jiong:"窘",jiu:"九就久酒旧救究纠舅",ju:"句局举具巨居剧据距聚拒俱",juan:"卷捐圈倦",jue:"觉决绝角掘嚼",jun:"军均君俊菌峻",
+  ka:"卡咖",kai:"开凯慨",kan:"看砍刊勘",kang:"康抗扛",kao:"考靠烤",ke:"可课客刻渴科颗克壳",ken:"肯恳啃",keng:"坑",kong:"空恐控孔",kou:"口扣",
+  ku:"哭苦库裤酷枯",kuai:"快块筷会",kuan:"宽款",kuang:"况狂矿框",kui:"亏愧溃魁",kun:"困昆捆",kuo:"扩阔括",
+  la:"拉啦辣蜡腊",lai:"来赖",lan:"蓝懒兰栏烂篮览",lang:"浪狼朗郎",lao:"老劳牢捞",le:"了乐勒",lei:"类累泪雷垒",leng:"冷愣",li:"里理力离礼李立历利例丽",lia:"俩",
+  lian:"脸练连联恋怜莲廉",liang:"两亮辆凉量粮良梁",liao:"聊料了疗辽",lie:"列烈猎裂",lin:"林临邻淋",ling:"零领另灵令龄铃凌",liu:"六流留刘柳溜",long:"龙笼隆聋",lou:"楼漏露搂",
+  lu:"路录陆露绿卢炉芦",luan:"乱卵",lue:"略掠",lun:"论轮伦仑",luo:"落罗络洛骆",lv:"绿旅律虑率",
+  ma:"吗妈马麻骂码",mai:"买卖迈麦埋",man:"慢满曼漫蛮",mang:"忙盲茫",mao:"猫毛帽冒贸矛",me:"么",mei:"没每美妹媒梅煤眉",men:"们门闷",meng:"梦猛蒙盟",
+  mi:"米密迷秘蜜觅",mian:"面棉免眠勉",miao:"秒苗妙描庙",mie:"灭",min:"民敏悯",ming:"明名命鸣",miu:"谬",mo:"摸模末魔磨莫默膜墨",mou:"某谋",mu:"母目木幕牧墓慕",
+  na:"那拿哪呐纳",nai:"奶耐奈",nan:"男南难",nang:"囊",nao:"脑闹恼",ne:"呢哪",nei:"内那",nen:"嫩",neng:"能",ni:"你泥拟逆呢尼",nian:"年念粘",niang:"娘酿",niao:"鸟尿",
+  nie:"捏镍",nin:"您",ning:"宁凝拧",niu:"牛扭纽",nong:"农弄浓",nu:"怒努奴",nuan:"暖",nue:"虐",nuo:"诺挪",nv:"女",
+  o:"哦",ou:"欧偶呕鸥",
+  pa:"怕爬趴",pai:"拍排派牌",pan:"盘判盼攀",pang:"旁胖庞",pao:"跑泡炮抛",pei:"陪配赔佩",pen:"盆喷",peng:"朋碰捧棚",pi:"皮批匹脾疲辟屁",
+  pian:"片篇骗偏",piao:"票漂飘",pie:"瞥撇",pin:"品拼贫频",ping:"平瓶评凭屏苹",po:"破坡迫颇婆",pou:"剖",pu:"普铺葡朴谱",
+  qi:"七起气期奇其齐企启弃妻欺",qia:"恰卡",qian:"前钱千签浅欠迁牵谦",qiang:"强墙抢枪",qiao:"桥巧敲悄翘",qie:"切且窃怯",qin:"亲琴勤侵",qing:"请情清轻晴青庆",qiong:"穷",
+  qiu:"球秋求丘",qu:"去区取趣曲趋驱",quan:"全权圈劝泉拳",que:"却确缺雀",qun:"群裙",
+  ran:"然燃染",rang:"让嚷",rao:"绕扰",re:"热惹",ren:"人认任忍仁",reng:"仍扔",ri:"日",rong:"容荣融绒",rou:"肉柔",ru:"如入乳辱儒",ruan:"软",rui:"瑞锐",run:"润",ruo:"弱若",
+  sa:"撒洒",sai:"赛塞",san:"三散伞",sang:"桑丧",sao:"扫嫂",se:"色涩",sen:"森",seng:"僧",sha:"杀沙傻纱",shan:"山衫善闪扇",shang:"上商伤赏尚",shao:"少烧绍哨稍",
+  she:"社设舌射舍涉",shen:"什身深神审申伸",sheng:"生声省胜升盛剩",shou:"手收受首瘦售授",shu:"书树数熟输属术述束",shua:"刷耍",shuai:"帅摔甩",shuan:"栓",shuang:"双爽霜",shui:"水谁睡税",shun:"顺瞬",shuo:"说硕",
+  si:"四思死司丝私似寺",song:"送松宋诵",sou:"搜艘",su:"诉速素苏俗肃",suan:"算酸蒜",sui:"岁随碎虽",sun:"孙损",suo:"所锁缩索",
+  ta:"他她它踏塔",tai:"太台态抬泰",tan:"谈弹探叹贪摊",tang:"糖汤躺堂唐",tao:"套逃讨桃陶",te:"特",teng:"疼腾",ti:"体提题替踢梯",tian:"天甜田填",tiao:"条跳挑调",tie:"铁贴",
+  ting:"听停厅挺庭",tong:"同通痛统童铜",tou:"头偷投透",tu:"图土兔突涂",tuan:"团",tui:"推腿退",tun:"吞",tuo:"脱拖托妥",
+  wa:"哇挖瓦娃",wai:"外歪",wan:"完晚万玩碗湾弯",wang:"忘望王往网亡",wei:"为位未味围委卫维伟",wen:"问文闻温稳吻",weng:"翁",wu:"五无物午舞武务误恶屋",
+  xi:"西洗喜习息系细希戏吸",xia:"下夏吓瞎狭霞",xian:"先现线显限县献险鲜闲",xiang:"想向像响香乡相象项",xiao:"小笑校消效削晓",xie:"写谢些鞋斜协携",xin:"新心信辛",xing:"行星姓性兴形型醒",
+  xiong:"兄胸雄熊",xiu:"休修秀袖绣",xu:"需许续序虚须徐",xuan:"选宣旋悬",xue:"学雪血削",xun:"寻训讯迅",
+  ya:"呀压牙鸭亚芽",yan:"眼言演严验研沿颜盐烟",yang:"样羊阳养洋扬央",yao:"要药咬摇遥邀",ye:"也夜业叶爷野",yi:"一以已意医义议益易艺译异移疑",yin:"因音银引印阴",ying:"应英影硬迎营赢",
+  yong:"用永勇拥涌",you:"有又右友由游油优",yu:"语雨鱼与遇育预欲域",yuan:"远元院原愿员园源",yue:"月越约阅乐跃",yun:"云运允晕孕",
+  za:"杂砸",zai:"在再载灾",zan:"咱赞暂",zang:"脏葬藏",zao:"早造糟遭",ze:"责则择泽",zei:"贼",zen:"怎",zeng:"增赠",zha:"炸扎渣闸",zhai:"窄摘债斋",zhan:"站战占展沾",
+  zhang:"张长章账涨掌丈",zhao:"找照着招赵召",zhe:"这着者折遮",zhen:"真阵针震镇珍",zheng:"正整证政争征",zhi:"只知直指纸制治志至质职",zhong:"中种重钟终忠",zhou:"周州洲粥",
+  zhu:"住主猪助注著筑驻",zhua:"抓",zhuan:"转专赚砖",zhuang:"装状撞庄壮",zhui:"追坠",zhun:"准",zhuo:"桌捉拙卓",zi:"字自子紫资姿",zong:"总宗纵踪",zou:"走奏",
+  zu:"租足组祖族",zuan:"钻",zui:"最嘴罪醉",zun:"尊",zuo:"做坐座作左昨"
+};
+
+const WORDS = {
+  nihao: ["你好", "拟好"],
+  zhongguo: ["中国"],
+  zhongwen: ["中文"],
+  xiexie: ["谢谢"],
+  bukeqi: ["不客气"],
+  duibuqi: ["对不起"],
+  meiguanxi: ["没关系"],
+  zaijian: ["再见"],
+  laoshi: ["老师"],
+  xuesheng: ["学生"],
+  xuexiao: ["学校"],
+  pengyou: ["朋友"],
+  xihuan: ["喜欢"],
+  zhidao: ["知道"],
+  shenme: ["什么"],
+  weishenme: ["为什么"],
+  zenme: ["怎么"],
+  duoshao: ["多少"],
+  xianzai: ["现在"],
+  jintian: ["今天"],
+  mingtian: ["明天"],
+  zuotian: ["昨天"],
+  women: ["我们"],
+  nimen: ["你们"],
+  tamen: ["他们", "她们", "它们"]
 };
 
 const DICT = {};
 for (const k in RAW) DICT[k] = RAW[k].split('');
 
-const py = document.getElementById('py');
-const candBox = document.getElementById('candidates');
-const out = document.getElementById('out');
-const msg = document.getElementById('msg');
-const prevBtn = document.getElementById('prevBtn');
-const nextBtn = document.getElementById('nextBtn');
+const editor = document.getElementById('editor');
+const popup = document.getElementById('ime-popup');
+const pyDisplay = document.getElementById('py-display');
+const candList = document.getElementById('cand-list');
+const prevPg = document.getElementById('prevPg');
+const nextPg = document.getElementById('nextPg');
+const modeBtn = document.getElementById('modeBtn');
 
-let allMatches = [];
+let chineseMode = true;
+let buffer = '';
+let matches = [];
 let page = 0;
-const PAGE_SIZE = 7;
+const PAGE_SIZE = 5;
 
-function splitSyllables(str) {
-  const res = [];
-  let i = 0;
-  while (i < str.length) {
-    let found = false;
-    for (let len = Math.min(6, str.length - i); len >= 1; len--) {
-      const sub = str.slice(i, i + len);
-      if (DICT[sub]) {
-        res.push(sub);
-        i += len;
-        found = true;
-        break;
-      }
-    }
-    if (!found) {
-      res.push(str.slice(i));
-      break;
-    }
-  }
-  return res;
-}
-
-function getPrefixMatches(clean) {
-  const keys = Object.keys(DICT).filter(k => k.startsWith(clean)).slice(0, 8);
-  let results = [];
-  keys.forEach(k => { results = results.concat(DICT[k].slice(0, 5)); });
-  return [...new Set(results)];
-}
-
-function lookupPinyin(raw) {
+modeBtn.onclick = () => {
+  chineseMode = !chineseMode;
+  modeBtn.classList.toggle('active', chineseMode);
