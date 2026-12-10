@@ -35,8 +35,6 @@
     line-height: 1.5; outline: none; resize: vertical; font-family: inherit;
   }
   textarea:focus { border-color: #4d90fe; }
-
-  /* Floating Google Input Tools Style Popup */
   #ime-popup {
     display: none; position: absolute; top: 48px; left: 16px;
     background: #fff; border: 1px solid #ccc;
@@ -71,7 +69,7 @@
     <div class="toolbar">
       <div class="left-tools">
         <span class="lang-pill">Chinese (Simplified, China) ▼</span>
-        <button id="modeBtn" class="toggle-btn active" title="Toggle Pinyin / English (Shift)">拼</button>
+        <button id="modeBtn" class="toggle-btn active">拼</button>
         <span id="copied-msg"></span>
       </div>
       <button class="copy-btn" onclick="copyAll()">📋 Copier tout</button>
@@ -80,7 +78,6 @@
     <div class="editor-wrap">
       <textarea id="editor" placeholder="Tapez du pinyin ici (ex: nihao, zhongguo)..." autofocus></textarea>
 
-      <!-- Floating Candidate Bar -->
       <div id="ime-popup">
         <div class="ime-py-row">
           <span id="py-display"></span>
@@ -98,7 +95,7 @@
   </div>
 
 <script>
-const RAW = {
+var RAW = {
   a:"啊阿呵吖",ai:"爱矮哀挨艾碍癌哎唉埃",an:"安按暗岸案俺氨丹",ang:"昂肮盎",ao:"奥傲熬凹袄澳懊",
   ba:"把八吧爸拔罢霸坝芭疤扒",bai:"白百摆败拜柏伯",ban:"半办班般板版扮伴搬斑颁",bang:"帮棒旁绑榜膀磅邦",bao:"包报保抱宝暴薄爆胞饱剥堡",
   bei:"被北备背杯倍贝辈悲碑卑",ben:"本奔苯笨",beng:"蹦绷崩泵迸",bi:"比笔必币闭秘避鼻壁臂毕彼逼",
@@ -123,7 +120,7 @@ const RAW = {
   jin:"进今近金紧尽仅禁津筋",jing:"京经精静镜警境竟敬净竞劲景",jiong:"窘",jiu:"九就久酒旧救究纠舅",ju:"句局举具巨居剧据距聚拒俱",juan:"卷捐圈倦",jue:"觉决绝角掘嚼",jun:"军均君俊菌峻",
   ka:"卡咖",kai:"开凯慨",kan:"看砍刊勘",kang:"康抗扛",kao:"考靠烤",ke:"可课客刻渴科颗克壳",ken:"肯恳啃",keng:"坑",kong:"空恐控孔",kou:"口扣",
   ku:"哭苦库裤酷枯",kuai:"快块筷会",kuan:"宽款",kuang:"况狂矿框",kui:"亏愧溃魁",kun:"困昆捆",kuo:"扩阔括",
-  la:"拉啦辣蜡腊",lai:"来赖",lan:"蓝懒兰栏烂篮览",lang:"浪狼朗郎",lao:"老劳牢捞",le:"了乐勒",lei:"类累泪雷垒",leng:"冷愣",li:"里理力离礼李立历利例丽",lia:"俩",
+  la:"拉啦辣蜡腊",lai:"来赖",lan:"蓝懒兰栏烂篮览",lang:"浪狼朗郎",lao:"老劳牢捞",le:"了乐勒",lei:"类累泪雷垒蕾",leng:"冷愣",li:"里理力离礼李立历利例丽",lia:"俩",
   lian:"脸练连联恋怜莲廉",liang:"两亮辆凉量粮良梁",liao:"聊料了疗辽",lie:"列烈猎裂",lin:"林临邻淋",ling:"零领另灵令龄铃凌",liu:"六流留刘柳溜",long:"龙笼隆聋",lou:"楼漏露搂",
   lu:"路录陆露绿卢炉芦",luan:"乱卵",lue:"略掠",lun:"论轮伦仑",luo:"落罗络洛骆",lv:"绿旅律虑率",
   ma:"吗妈马麻骂码",mai:"买卖迈麦埋",man:"慢满曼漫蛮",mang:"忙盲茫",mao:"猫毛帽冒贸矛",me:"么",mei:"没每美妹媒梅煤眉",men:"们门闷",meng:"梦猛蒙盟",
@@ -152,7 +149,7 @@ const RAW = {
   zu:"租足组祖族",zuan:"钻",zui:"最嘴罪醉",zun:"尊",zuo:"做坐座作左昨"
 };
 
-const WORDS = {
+var WORDS = {
   nihao: ["你好", "拟好"],
   zhongguo: ["中国"],
   zhongwen: ["中文"],
@@ -180,23 +177,31 @@ const WORDS = {
   tamen: ["他们", "她们", "它们"]
 };
 
-const DICT = {};
-for (const k in RAW) DICT[k] = RAW[k].split('');
+var DICT = {};
+for (var k in RAW) {
+  DICT[k] = RAW[k].split('');
+}
 
-const editor = document.getElementById('editor');
-const popup = document.getElementById('ime-popup');
-const pyDisplay = document.getElementById('py-display');
-const candList = document.getElementById('cand-list');
-const prevPg = document.getElementById('prevPg');
-const nextPg = document.getElementById('nextPg');
-const modeBtn = document.getElementById('modeBtn');
+var editor = document.getElementById('editor');
+var popup = document.getElementById('ime-popup');
+var pyDisplay = document.getElementById('py-display');
+var candList = document.getElementById('cand-list');
+var prevPg = document.getElementById('prevPg');
+var nextPg = document.getElementById('nextPg');
+var modeBtn = document.getElementById('modeBtn');
 
-let chineseMode = true;
-let buffer = '';
-let matches = [];
-let page = 0;
-const PAGE_SIZE = 5;
+var chineseMode = true;
+var buffer = '';
+var matches = new Array();
+var page = 0;
+var PAGE_SIZE = 5;
 
-modeBtn.onclick = () => {
+modeBtn.onclick = function() {
   chineseMode = !chineseMode;
   modeBtn.classList.toggle('active', chineseMode);
+  modeBtn.textContent = chineseMode ? '拼' : 'EN';
+  clearBuffer();
+  editor.focus();
+};
+
+function splitSyllables(str) {
